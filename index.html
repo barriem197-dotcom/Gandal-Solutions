@@ -92,6 +92,12 @@ input.locked{background:#e6f1ec;color:#1e7a46;font-weight:700}
 .rcp .sgs{margin-top:auto;display:grid;grid-template-columns:1fr 1fr 1fr;gap:5mm;text-align:center}
 .rcp .sgs div{border-top:1px solid #000;padding-top:.8mm;min-height:13mm}
 .rcp .sgs i{display:block;font-size:7.5pt;color:#444}
+#rm{position:fixed;inset:0;background:#dfe7ea;z-index:70;overflow:auto;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 24px}
+#rm-sheet{background:#fff;max-width:210mm;margin:0 auto;padding:6mm;page:rem}
+.slip{border:1px solid #888;border-radius:6px;padding:10px 14px;margin-bottom:10px;font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;break-inside:avoid;page-break-inside:avoid}
+.slip .sh{text-align:center;margin-bottom:6px}.slip .tt{font-weight:700;margin-top:5px;border-top:1px solid #000;border-bottom:1px solid #000;padding:2px 0}.slip p{margin:6px 0}
+@page rem{size:A4 portrait;margin:0}
+@media print{body.prm>*:not(#rm):not(#pfg){display:none!important}body.prm #rm{position:static!important;background:#fff;padding:0;overflow:visible}body.prm .rc-bar{display:none!important}body.prm #rm-sheet{max-width:none;margin:0;padding:12mm 14mm 22mm}}
 @media screen and (max-width:700px){#rc-sheet{width:max-content}#rc-sheet .rcp+.rcp{display:none}}
 @page rcpt{size:A4 landscape;margin:0}
 @media print{body.prc>*:not(#rc){display:none!important}body.prc #rc{position:static!important;background:#fff;padding:0;overflow:visible}body.prc .rc-bar{display:none!important}body.prc #rc-wrap{height:auto!important;overflow:visible}body.prc #rc-sheet{transform:none!important;box-shadow:none!important;width:286mm!important;margin:5mm 5.5mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}body.prc #rc-sheet .rcp+.rcp{display:flex!important}}
@@ -99,10 +105,11 @@ input.locked{background:#e6f1ec;color:#1e7a46;font-weight:700}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
 <body>
-<header><div><div class="brand">Gandal Solutions · v2026.11.27-salaires</div><h1 id="hn">Gandal Écoles</h1></div><span><span id="who"></span> <select id="lg" onchange="setLang(this.value)"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></span></header>
+<header><div><div class="brand">Gandal Solutions · v2026.11.28-rappel</div><h1 id="hn">Gandal Écoles</h1></div><span><span id="who"></span> <select id="lg" onchange="setLang(this.value)"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></span></header>
 <main id="app"></main>
 <nav id="nav"></nav><div id="sheet-bg" onclick="closeSheet()"></div><div id="sheet"></div><div id="dlg"></div>
 <div id="pfg"></div>
+<div id="rm" class="hidden"><div class="rc-bar"><button class="btn alt" type="button" onclick="closeReminders()">Fermer</button><button class="btn" type="button" onclick="window.print()">Imprimer</button></div><div id="rm-sheet"></div></div>
 <div id="rc" class="hidden"><div class="rc-bar"><button class="btn alt" type="button" onclick="closeReceipt()">Fermer</button><button class="btn" type="button" onclick="printReceipt()">Imprimer</button></div><div id="rc-wrap"><div id="rc-sheet"></div></div></div>
 <script>
 const SB_URL='https://uiwjyqokxqjfajuphrul.supabase.co',SB_KEY='sb_publishable_BIAytpdQ5xAe_XimGXLnYw_LnBrfNct',DOM='@ecoles.gandal.app';
@@ -827,10 +834,57 @@ function staffReceiptHtml(rc){const st=SC(),cur=st.currency||'',m=n=>fmtN(n)+(cu
 <div class="pg"><div>${Z('ID','ID','الرقم')} : <b>${esc(rc.staff_no||'')}</b></div><div>${Z('Bon','Advance','سلفة')} : <b>${m(rc.bon)}</b></div><div>${Z('Nom complet','Full name','الاسم الكامل')} : <b>${full}</b></div><div>${Z('Payé','Paid','مدفوع')} : <b>${m(rc.paye)}</b></div><div>${Z('Salaire','Salary','الراتب')} : <b>${m(rc.salary)}</b></div><div>${Z('Reste','Balance','المتبقي')} : <b>${m(rc.reste)}</b></div><div>${Z('Mois','Month','الشهر')} : <b>${esc(MONTHS()[rc.month_no-1]||'')}</b></div><div>${Z('Date','Date','التاريخ')} : <b>${esc(fmtDT(rc.created_at).slice(0,10))}</b></div></div>
 <div class="sgs"><div>${full}<i>${Z('Employé','Employee','الموظف')}</i></div><div>${Z('Le directeur','The director','المدير')}</div><div>${Z('Comptable','Accountant','المحاسب')}</div></div>
 <div class="ft ft-live">${footText()}</div></div>`}
+/* ---- Finance › Rappel de paiement (payment reminder slips) ---- */
+function fmtLong(iso){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');if(!m)return '';const d=+m[3],mo=MONTHS()[+m[2]-1];return lang=='fr'?`${d===1?'1er':d} ${mo.toLowerCase()} ${m[1]}`:lang=='en'?`${mo} ${d}, ${m[1]}`:`${d} ${mo} ${m[1]}`}
+const isoPlus=days=>{const d=new Date();d.setDate(d.getDate()+days);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
+/* enrolled students (not exited) whose tuition balance is > 0; the registration fee is not part of the balance */
+function dueList(year,lv,cid){const out=[];if(!year)return out;
+ D.students.forEach(s=>{if(s.exit_date)return;const c=classFor(s,year);if(!c)return;if(cid&&c!=cid)return;if(!cid&&lv&&(D.classes.find(x=>x.id==c)||{}).level_id!=lv)return;
+  const fee=D.fees.find(f=>f.year==year&&f.class_id==c);if(!fee)return;const e=enrInfo(s,year),net=Math.round(fee.scolarite*(100-e.reduction)/100),paid=D.pl.filter(l=>l.student_id==s.id&&l.year==year&&l.kind=='tranche').reduce((a,l)=>a+(+l.amount||0),0),reste=net-paid;
+  if(reste>0)out.push({s,cid:c,reste,year})});
+ return out.sort((a,b)=>clsLabel(a.cid).localeCompare(clsLabel(b.cid))||(a.s.matricule||'').localeCompare(b.s.matricule||''))}
+function slipHtml(it,dateIso){const st=SC(),cur=st.currency||'',amt=`<b>${fmtN(it.reste)}${cur?' '+esc(cur):''}</b>`,nom=esc(it.s.nom?it.s.nom+' '+(it.s.prenom||''):it.s.name),mat=esc(it.s.matricule||''),cls=esc(clsLabel(it.cid)),yr=esc(it.year),dl=esc(fmtLong(dateIso));
+ return `<div class="slip"><div class="sh"><b>${esc(st.name||'')}</b><div>E-mail : ${esc(st.email||'')} | ${Z('Tél','Tel','هاتف')} : ${esc(st.phone||'')}</div><div>${Z('Adresse','Address','العنوان')} : ${esc(st.address||'')}</div><div class="tt">${Z('RAPPEL DE PAIEMENT DES FRAIS DE SCOLARITÉ','TUITION PAYMENT REMINDER','تذكير بدفع الرسوم الدراسية')}</div></div>
+<p>${Z(`Sauf erreur de notre part, nous constatons que <b>${nom}</b>, avec matricule : <b>${mat}</b>, inscrit(e) en <b>${cls}</b> au titre de l’année scolaire <b>${yr}</b>, présente à ce jour un solde de ${amt} à régler au titre de sa scolarité.`,`Unless there is an error on our part, we note that <b>${nom}</b>, student ID: <b>${mat}</b>, enrolled in <b>${cls}</b> for the school year <b>${yr}</b>, currently has an outstanding tuition balance of ${amt}.`,`إن لم يكن هناك خطأ من جانبنا، نلاحظ أن التلميذ(ة) <b>${nom}</b>، رقم التسجيل: <b>${mat}</b>، المسجل(ة) في <b>${cls}</b> للسنة الدراسية <b>${yr}</b>، لديه(ا) حاليًا رصيد متبقٍ قدره ${amt} من الرسوم الدراسية.`)}</p>
+<p>${Z(`Nous vous prions de bien vouloir procéder au règlement de ce montant dans les meilleurs délais et au plus tard le <b>${dl}</b>.`,`Please settle this amount as soon as possible and no later than <b>${dl}</b>.`,`نرجو تسديد هذا المبلغ في أقرب وقت ممكن وفي موعد أقصاه <b>${dl}</b>.`)}</p></div>`}
+function remView(){const years=D.years.map(y=>y.name).sort().reverse(),cur=SC().currency||'',cu=cur?' ('+esc(cur)+')':'';
+ return `<div class="card"><h2>${t('rem')}</h2>
+<label for="r-year">${Z('Année scolaire','School year','السنة الدراسية')}</label><select id="r-year"><option value="">${Z('— Choisir l’année —','— Choose the year —','— اختر السنة —')}</option>${years.map((y,i)=>`<option ${i==0?'selected':''}>${esc(y)}</option>`).join('')}</select>
+<label for="r-niv">${t('level')}</label><select id="r-niv"><option value="">${Z('— Tous les niveaux —','— All levels —','— كل المراحل —')}</option>${D.levels.map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select>
+<label for="r-cls">${t('cls')}</label><select id="r-cls"></select>
+<label for="r-mat">${Z('Matricule (élèves avec un solde)','Student ID (students with a balance)','رقم التسجيل (التلاميذ ذوو الرصيد)')}</label><select id="r-mat"></select>
+<label for="r-nom">${Z('Nom complet','Full name','الاسم الكامل')}</label><input id="r-nom" readonly>
+<label for="r-sol">${Z('Reste à payer','Balance due','المتبقي')}${cu}</label><input id="r-sol" readonly>
+<label for="r-date">${Z('Date limite de paiement','Payment deadline','آخر موعد للدفع')}</label><input id="r-date" type="date" value="${isoPlus(7)}" min="${today()}">
+<p class="hint" id="r-info" style="margin:8px 0 0"></p><div id="r-prev"></div>
+<button class="btn" type="button" onclick="remOne()">${Z('Aperçu avant impression : cet élève','Print preview: this student','معاينة الطباعة: هذا التلميذ')}</button>
+<button class="btn alt" type="button" onclick="remAll()">${Z('Aperçu avant impression : tous les élèves avec un solde','Print preview: all students with a balance','معاينة الطباعة: كل التلاميذ ذوي الرصيد')}</button></div>`}
+const dateOk=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>=today();
+function rCtx(){const year=$('r-year').value,lv=$('r-niv').value,cid=$('r-cls').value,sid=$('r-mat').value,date=$('r-date').value,list=dueList(year,lv,cid);return {year,lv,cid,sid,date,list,it:sid?list.find(x=>x.s.id==sid):null}}
+function bindRem(){
+ const fillCls=()=>{const l=$('r-niv').value,ls=l?D.classes.filter(c=>c.level_id==l):D.classes.map(c=>c);$('r-cls').innerHTML=`<option value="">${Z('— Toutes les classes —','— All classes —','— كل الأقسام —')}</option>`+ls.map(c=>`<option value="${c.id}">${esc(l?c.name:clsLabel(c.id))}</option>`).join('');fillMat()};
+ const fillMat=()=>{const c=rCtx(),ls=c.cid?c.list:[];$('r-mat').innerHTML=`<option value="">${!c.cid?Z('Choisissez d’abord la classe','Choose the class first','اختر القسم أولاً'):(ls.length?Z('— Choisir le matricule —','— Choose the student ID —','— اختر رقم التسجيل —'):Z('Aucun élève avec un solde','No student with a balance','لا تلاميذ ذوو رصيد'))}</option>`+ls.map(x=>`<option value="${x.s.id}">${esc(x.s.matricule||'—')}</option>`).join('');$('r-mat').disabled=!ls.length;refresh()};
+ const refresh=()=>{const c=rCtx(),tot=c.list.reduce((a,x)=>a+x.reste,0),it=c.it;$('r-nom').value=it?(it.s.nom?it.s.nom+' '+(it.s.prenom||''):it.s.name):'';$('r-sol').value=it?fmtN(it.reste):'';
+  $('r-info').textContent=c.year?(c.list.length?Z(`${c.list.length} élève(s) avec un solde dans cette sélection · total ${fmtN(tot)}`,`${c.list.length} student(s) with a balance in this selection · total ${fmtN(tot)}`,`${c.list.length} تلميذ(ة) برصيد في هذا الاختيار · المجموع ${fmtN(tot)}`):Z('Aucun élève avec un solde dans cette sélection.','No student with a balance in this selection.','لا تلاميذ برصيد في هذا الاختيار.')):'';
+  $('r-prev').innerHTML=(it&&dateOk(c.date))?slipHtml(it,c.date):(it?`<p class="hint">${Z('Choisissez une date limite valide (aujourd’hui ou plus tard) pour voir le rappel.','Choose a valid deadline (today or later) to see the reminder.','اختر موعدًا نهائيًا صالحًا (اليوم أو لاحقًا).')}</p>`:'')};
+ ['r-year','r-niv'].forEach(id=>{$(id).onchange=id=='r-niv'?fillCls:fillMat});$('r-cls').onchange=fillMat;$('r-mat').onchange=refresh;$('r-date').oninput=refresh;fillCls()}
+function remOne(){const c=rCtx(),bad=(m,id)=>note(m).then(()=>{const e=$(id);if(e)e.focus()});
+ if(!c.year)return bad(Z('L’année scolaire est obligatoire.','The school year is required.','السنة الدراسية مطلوبة.'),'r-year');
+ if(!c.cid)return bad(Z('La classe est obligatoire pour choisir un élève.','The class is required to choose a student.','القسم مطلوب لاختيار تلميذ.'),'r-cls');
+ if(!c.it)return bad(Z('Le matricule est obligatoire.','The student ID is required.','رقم التسجيل مطلوب.'),'r-mat');
+ if(!dateOk(c.date))return bad(Z('La date limite est obligatoire (aujourd’hui ou plus tard).','The deadline is required (today or later).','الموعد النهائي مطلوب (اليوم أو لاحقًا).'),'r-date');
+ openReminders([c.it],c.date)}
+function remAll(){const c=rCtx(),bad=(m,id)=>note(m).then(()=>{const e=$(id);if(e)e.focus()});
+ if(!c.year)return bad(Z('L’année scolaire est obligatoire.','The school year is required.','السنة الدراسية مطلوبة.'),'r-year');
+ if(!dateOk(c.date))return bad(Z('La date limite est obligatoire (aujourd’hui ou plus tard).','The deadline is required (today or later).','الموعد النهائي مطلوب (اليوم أو لاحقًا).'),'r-date');
+ if(!c.list.length)return note(Z('Aucun élève n’a de solde à payer pour cette sélection.','No student has a balance to pay for this selection.','لا يوجد تلاميذ برصيد للدفع في هذا الاختيار.'));
+ openReminders(c.list,c.date)}
+function openReminders(items,dateIso){$('rm-sheet').innerHTML=items.map(it=>slipHtml(it,dateIso)).join('');$('rm').classList.remove('hidden');document.body.classList.add('prm');$('rm').scrollTop=0}
+function closeReminders(){$('rm').classList.add('hidden');document.body.classList.remove('prm')}
 /* ---- render ---- */
 function view(){
  if(user.admin)return schoolsView();
- return ({home:homeView,levels:levelsView,classes:classesView,subjects:subjectsView,students:studentsView,users:staffView,personnels:personnelView,settings:settingsView,grades:notesView,report:notesView,nc:ncView,tr:trView,fset:feesView,gstu:gstuView,payf:payView,pays:paySView,rem:soonView}[tab]||(()=>`<div class="card">${t('soon')}</div>`))()}
+ return ({home:homeView,levels:levelsView,classes:classesView,subjects:subjectsView,students:studentsView,users:staffView,personnels:personnelView,settings:settingsView,grades:notesView,report:notesView,nc:ncView,tr:trView,fset:feesView,gstu:gstuView,payf:payView,pays:paySView,rem:remView}[tab]||(()=>`<div class="card">${t('soon')}</div>`))()}
 function render(){const pg=$('pfg');if(pg)pg.textContent=footText();
  document.documentElement.lang=lang;document.documentElement.dir=lang=='ar'?'rtl':'ltr';$('lg').value=lang;
  $('hn').textContent=(user&&user.name)||'Gandal Écoles';
@@ -841,7 +895,7 @@ function render(){const pg=$('pfg');if(pg)pg.textContent=footText();
  nav.innerHTML=m.map(k=>`<button class="${(k=='home'?tab=='home':MENUS[k].includes(tab))?'active':''}" onclick="${k=='home'?"go('home')":`openSheet('${k}')`}"><span class="ic">${k=='home'?'🏠':MIC[k]}</span>${k=='home'?Z('Accueil','Home','الرئيسية'):mname(k)}</button>`).join('');
  nav.style.display=m.length?'flex':'none';document.body.style.paddingBottom=m.length?'66px':'0';
  $('app').innerHTML=view();
- if(tab=='students')bindStudents();else if(tab=='settings')bindGrading();else if(tab=='fset')bindFees();else if(tab=='payf')bindPay();else if(tab=='pays')bindPayS()}
+ if(tab=='students')bindStudents();else if(tab=='settings')bindGrading();else if(tab=='fset')bindFees();else if(tab=='payf')bindPay();else if(tab=='pays')bindPayS();else if(tab=='rem')bindRem()}
 render();boot();
 </script>
 </body>
