@@ -1,2 +1,1 @@
 Gandal École
-Gandal École
