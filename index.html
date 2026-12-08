@@ -70,7 +70,7 @@ nav button.active{color:var(--ink2);font-weight:700;border-top-color:var(--ac);b
 #dlg .acts button{padding:8px 16px;border-radius:8px;border:1px solid var(--bd);background:var(--card);cursor:pointer}
 #dlg .acts .btn{width:auto;margin:0;min-height:0;background:var(--ink);color:#fff;border:2px solid var(--ink)}
 @page{margin:0}
-@media print{body.pone .gtab tbody tr:not(.psel){display:none!important}header,nav,.noprint{display:none!important}body{padding:0!important}main{padding:0!important;max-width:none!important}.card{border:0!important;padding:12mm 14mm 22mm!important;margin:0!important}.pfoot{display:none!important}#pfg{display:block!important;position:fixed;bottom:7mm;left:0;right:0;text-align:center;font-size:.75rem;color:#222}body.prc #pfg{display:none!important}.tpage{break-after:page;page-break-after:always}.tpage:last-child{break-after:auto;page-break-after:auto}}
+@media print{body.pone .gtab tbody tr:not(.psel){display:none!important}header,nav,.noprint,#upd{display:none!important}body{padding:0!important}main{padding:0!important;max-width:none!important}.card{border:0!important;padding:12mm 14mm 22mm!important;margin:0!important}.pfoot{display:none!important}#pfg{display:block!important;position:fixed;bottom:7mm;left:0;right:0;text-align:center;font-size:.75rem;color:#222}body.prc #pfg{display:none!important}.tpage{break-after:page;page-break-after:always}.tpage:last-child{break-after:auto;page-break-after:auto}}
 .cf{font-family:Georgia,'Times New Roman',serif}
 .cf-t{text-align:center;font-size:21pt;letter-spacing:.07em;text-decoration:underline;margin:26px 0 4px}
 .cf-y{text-align:center;margin:0 0 26px}
@@ -80,6 +80,8 @@ nav button.active{color:var(--ink2);font-weight:700;border-top-color:var(--ac);b
 .cf-s>div{text-align:center;min-width:60mm;min-height:36mm}
 .cf-n{display:block;margin-top:22mm;font-weight:700}
 .dtab{font-size:.78rem}@media print{.dtab{font-size:7.5pt}.dtab th,.dtab td{padding:2px 3px}}
+#upd{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:90;background:#b5452f;color:#fff;padding:10px 12px;border-radius:8px;display:flex;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#upd.hidden{display:none}#upd .btn{background:#fff;color:#b5452f;border-color:#fff;margin:0;min-height:36px}
 input.locked{background:#e6f1ec;color:#1e7a46;font-weight:700}
 #rc{position:fixed;inset:0;background:#dfe7ea;z-index:70;overflow:auto;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 24px}
 .rc-bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;position:sticky;top:0;z-index:2}.rc-bar .btn{margin-top:0}
@@ -114,10 +116,11 @@ input.locked{background:#e6f1ec;color:#1e7a46;font-weight:700}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
 <body>
-<header><div><div class="brand">Gandal Solutions · v2026.12.04-depenses</div><h1 id="hn">Gandal Écoles</h1></div><span><span id="who"></span> <select id="lg" onchange="setLang(this.value)"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></span></header>
+<header><div><div class="brand">Gandal Solutions · v2026.12.06-statistiques</div><h1 id="hn">Gandal Écoles</h1></div><span><span id="who"></span> <select id="lg" onchange="setLang(this.value)"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></span></header>
 <main id="app"></main>
 <nav id="nav"></nav><div id="sheet-bg" onclick="closeSheet()"></div><div id="sheet"></div><div id="dlg"></div>
 <div id="pfg"></div>
+<div id="upd" class="hidden"></div>
 <div id="rm" class="hidden"><div class="rc-bar"><button class="btn alt" type="button" onclick="closeReminders()">Fermer</button><button class="btn" type="button" onclick="window.print()">Imprimer</button></div><div id="rm-sheet"></div></div>
 <div id="rc" class="hidden"><div class="rc-bar"><button class="btn alt" type="button" onclick="closeReceipt()">Fermer</button><button class="btn" type="button" onclick="printReceipt()">Imprimer</button></div><div id="rc-wrap"><div id="rc-sheet"></div></div></div>
 <script>
@@ -1005,10 +1008,19 @@ async function saveDep(){
  const {data,error}=await sb.from('expenses').insert({school_id:user.sid,year,exp_date:date,category:cat,product:prod,quantity:parseInt(qs,10),amount:as.ok,description:v('d-desc')||null,pay_method:met,payee,receipt_no:v('d-rcp')||null,authorized_by:auth}).select('seq').single();
  if(error)return note(error.message);
  await load();render();window.scrollTo(0,0);note(Z(`Dépense N° ${data.seq} enregistrée.`,`Expenditure No ${data.seq} recorded.`,`تم تسجيل المصروف رقم ${data.seq}.`))}
+/* ---- Tableau › Statistiques (two unfolding sections, content to come) ---- */
+function statView(){return `<div class="card"><h2>${t('stat')}</h2>`+acc(0,Z('Par classe','By class','حسب القسم'),`<p class="hint" style="margin:10px 0 4px">${t('soon')}</p>`)+acc(1,Z('Global','Global','إجمالي'),`<p class="hint" style="margin:10px 0 4px">${t('soon')}</p>`)+`</div>`}
+function bindStat(){accBtns=[...document.querySelectorAll('.acc-btn')];accPans=[...document.querySelectorAll('.acc-panel')];accBtns.forEach(b=>b.onclick=()=>openAcc(b.getAttribute('aria-expanded')=='true'?-1:+b.dataset.i));openAcc(-1)}
+/* ---- automatic "new version available" notice ---- */
+function reloadApp(){location.href=location.href.split('#')[0].split('?')[0]+'?v='+Date.now()}
+async function checkUpdate(){try{const b=document.querySelector('.brand'),m=b&&/(v\d[^\s]*)/.exec(b.textContent);if(!m)return false;
+ const r=await fetch(location.href.split('#')[0].split('?')[0]+'?x='+Date.now(),{cache:'no-store'});if(!r.ok)return false;
+ const tx=await r.text(),n=/Gandal Solutions\s*·\s*(v\d[^\s<"]*)/.exec(tx);
+ if(n&&n[1]!==m[1]){const u=$('upd');u.innerHTML=`<span>${Z('Une nouvelle version est disponible.','A new version is available.','يتوفر إصدار جديد.')}</span><button class="btn small" type="button" onclick="reloadApp()">${Z('Actualiser','Refresh','تحديث')}</button>`;u.classList.remove('hidden');return true}}catch(e){}return false}
 /* ---- render ---- */
 function view(){
  if(user.admin)return schoolsView();
- return ({home:homeView,levels:levelsView,classes:classesView,subjects:subjectsView,students:studentsView,users:staffView,personnels:personnelView,settings:settingsView,grades:notesView,report:notesView,nc:ncView,tr:trView,fset:feesView,gstu:gstuView,adm:admView,cert:certView,payf:payView,pays:paySView,rem:remView,fsit:soonView,dep:depView,stat:soonView,dash:soonView,hon:soonView,best:soonView}[tab]||(()=>`<div class="card">${t('soon')}</div>`))()}
+ return ({home:homeView,levels:levelsView,classes:classesView,subjects:subjectsView,students:studentsView,users:staffView,personnels:personnelView,settings:settingsView,grades:notesView,report:notesView,nc:ncView,tr:trView,fset:feesView,gstu:gstuView,adm:admView,cert:certView,payf:payView,pays:paySView,rem:remView,fsit:soonView,dep:depView,stat:statView,dash:soonView,hon:soonView,best:soonView}[tab]||(()=>`<div class="card">${t('soon')}</div>`))()}
 function render(){const pg=$('pfg');if(pg)pg.textContent=footText();
  document.documentElement.lang=lang;document.documentElement.dir=lang=='ar'?'rtl':'ltr';$('lg').value=lang;
  $('hn').textContent=(user&&user.name)||'Gandal Écoles';
@@ -1019,8 +1031,9 @@ function render(){const pg=$('pfg');if(pg)pg.textContent=footText();
  nav.innerHTML=m.map(k=>`<button class="${(k=='home'?tab=='home':MENUS[k].includes(tab))?'active':''}" onclick="${k=='home'?"go('home')":`openSheet('${k}')`}"><span class="ic">${k=='home'?'🏠':MIC[k]}</span>${k=='home'?Z('Accueil','Home','الرئيسية'):mname(k)}</button>`).join('');
  nav.style.display=m.length?'flex':'none';document.body.style.paddingBottom=m.length?'66px':'0';
  $('app').innerHTML=view();
- if(tab=='students')bindStudents();else if(tab=='settings')bindGrading();else if(tab=='fset')bindFees();else if(tab=='payf')bindPay();else if(tab=='pays')bindPayS();else if(tab=='rem')bindRem();else if(tab=='dep')bindDep()}
+ if(tab=='students')bindStudents();else if(tab=='settings')bindGrading();else if(tab=='fset')bindFees();else if(tab=='payf')bindPay();else if(tab=='pays')bindPayS();else if(tab=='rem')bindRem();else if(tab=='dep')bindDep();else if(tab=='stat')bindStat()}
 render();boot();
+setTimeout(checkUpdate,4000);setInterval(checkUpdate,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 </script>
 </body>
 </html>
