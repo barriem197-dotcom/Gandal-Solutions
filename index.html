@@ -69,8 +69,8 @@ nav button.active{color:var(--ink2);font-weight:700;border-top-color:var(--ac);b
 #dlg .acts{display:flex;gap:8px;justify-content:flex-end;padding:0 14px 14px}
 #dlg .acts button{padding:8px 16px;border-radius:8px;border:1px solid var(--bd);background:var(--card);cursor:pointer}
 #dlg .acts .btn{width:auto;margin:0;min-height:0;background:var(--ink);color:#fff;border:2px solid var(--ink)}
-@page{margin:0}
-@media print{body.pone .gtab tbody tr:not(.psel){display:none!important}header,nav,.noprint,#upd{display:none!important}body{padding:0!important}main{padding:0!important;max-width:none!important}.card{border:0!important;padding:12mm 14mm 22mm!important;margin:0!important}.pfoot{display:none!important}#pfg{display:block!important;position:fixed;bottom:7mm;left:0;right:0;text-align:center;font-size:.75rem;color:#222}body.prc #pfg{display:none!important}.tpage{break-after:page;page-break-after:always}.tpage:last-child{break-after:auto;page-break-after:auto}}
+@page{size:A4;margin:0}
+@media print{body.pone .gtab tbody tr:not(.psel){display:none!important}header,nav,.noprint,#upd{display:none!important}body{padding:0!important}main{padding:0!important;max-width:none!important}.card{border:0!important;padding:12mm 14mm 22mm!important;margin:0!important}.pfoot{display:none!important}body{position:relative;min-height:293mm}body.land{min-height:206mm}body.prc{min-height:0!important}#pfg{display:block!important;position:absolute;bottom:4mm;left:0;right:0;text-align:center;font-size:.75rem;color:#222}.acc-btn{display:none!important}body.prc #pfg{display:none!important}.tpage{break-after:page;page-break-after:always}.tpage:last-child{break-after:auto;page-break-after:auto}}
 .cf{font-family:Georgia,'Times New Roman',serif}
 .cf-t{text-align:center;font-size:21pt;letter-spacing:.07em;text-decoration:underline;margin:26px 0 4px}
 .cf-y{text-align:center;margin:0 0 26px}
@@ -116,7 +116,7 @@ input.locked{background:#e6f1ec;color:#1e7a46;font-weight:700}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
 <body>
-<header><div><div class="brand">Gandal Solutions · v2026.12.06-statistiques</div><h1 id="hn">Gandal Écoles</h1></div><span><span id="who"></span> <select id="lg" onchange="setLang(this.value)"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></span></header>
+<header><div><div class="brand">Gandal Solutions · v2026.12.08-stats-global</div><h1 id="hn">Gandal Écoles</h1></div><span><span id="who"></span> <select id="lg" onchange="setLang(this.value)"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></span></header>
 <main id="app"></main>
 <nav id="nav"></nav><div id="sheet-bg" onclick="closeSheet()"></div><div id="sheet"></div><div id="dlg"></div>
 <div id="pfg"></div>
@@ -505,7 +505,7 @@ const ySel=()=>`<select onchange="setWY(this.value)">${allYears().map(y=>`<optio
 const tNames=sid=>[...new Set(D.ts.filter(x=>x.subject_id==sid).map(x=>x.teacher_name||(D.staff.find(p=>p.user_id==x.user_id)||{}).full_name||'').filter(Boolean))].join(', ');
 function footText(){const d=new Date(),q=n=>String(n).padStart(2,'0'),tm=`${q(d.getHours())}:${q(d.getMinutes())}:${q(d.getSeconds())}`,dt=d.toLocaleDateString(lang=='ar'?'ar':lang=='en'?'en-GB':'fr-FR',{day:'2-digit',month:'long',year:'numeric'});
  return Z(`Développé par Gandal Solutions | +224 623 36 60 69 | imprimé le ${dt} à ${tm}`,`Developed by Gandal Solutions | +224 623 36 60 69 | printed on ${dt} at ${tm}`,`تطوير Gandal Solutions | +224 623 36 60 69 | طُبع في ${dt} الساعة ${tm}`)}
-window.addEventListener('beforeprint',()=>{const g=document.getElementById('pfg');if(g)g.textContent=footText();document.querySelectorAll('.pfoot,.ft-live').forEach(e=>e.textContent=footText())});
+window.addEventListener('beforeprint',()=>{setLand();const g=document.getElementById('pfg');if(g)g.textContent=footText();document.querySelectorAll('.pfoot,.ft-live').forEach(e=>e.textContent=footText())});
 const mean=a=>{a=a.filter(z=>z!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
 function notesView(){
  if(user.role=='parent'&&D.students[0]){const c0=D.students[0];sel.c=classFor(c0,WY)||c0.class_id;sel.e=c0.id}
@@ -1008,9 +1008,29 @@ async function saveDep(){
  const {data,error}=await sb.from('expenses').insert({school_id:user.sid,year,exp_date:date,category:cat,product:prod,quantity:parseInt(qs,10),amount:as.ok,description:v('d-desc')||null,pay_method:met,payee,receipt_no:v('d-rcp')||null,authorized_by:auth}).select('seq').single();
  if(error)return note(error.message);
  await load();render();window.scrollTo(0,0);note(Z(`Dépense N° ${data.seq} enregistrée.`,`Expenditure No ${data.seq} recorded.`,`تم تسجيل المصروف رقم ${data.seq}.`))}
-/* ---- Tableau › Statistiques (two unfolding sections, content to come) ---- */
-function statView(){return `<div class="card"><h2>${t('stat')}</h2>`+acc(0,Z('Par classe','By class','حسب القسم'),`<p class="hint" style="margin:10px 0 4px">${t('soon')}</p>`)+acc(1,Z('Global','Global','إجمالي'),`<p class="hint" style="margin:10px 0 4px">${t('soon')}</p>`)+`</div>`}
-function bindStat(){accBtns=[...document.querySelectorAll('.acc-btn')];accPans=[...document.querySelectorAll('.acc-panel')];accBtns.forEach(b=>b.onclick=()=>openAcc(b.getAttribute('aria-expanded')=='true'?-1:+b.dataset.i));openAcc(-1)}
+/* ---- Tableau › Statistiques: "Par classe" (soon) and "Global" (table per class for a school year) ---- */
+const isFirstYr=st=>/^premi/i.test(st||'');
+function statRows(year){const rows=[];
+ D.levels.forEach(l=>{D.classes.filter(c=>c.level_id==l.id).forEach(c=>{
+  const enr=D.students.filter(s=>enrolled(s,c.id,year)&&!s.exit_date),out=D.students.filter(s=>s.exit_date&&((s.exit_class_id&&s.exit_class_id==c.id&&(!s.year||s.year==year))||(!s.exit_class_id&&enrolled(s,c.id,year))));
+  if(c.active===false&&!enr.length&&!out.length)return;
+  const fee=D.fees.find(f=>f.year==year&&f.class_id==c.id);let red=0,exp=0,nw=0,old=0;
+  enr.forEach(s=>{const e=enrInfo(s,year);red+=e.reduction;if(fee)exp+=Math.round(fee.scolarite*(100-e.reduction)/100);if(e.status=='Ancien')old++;else if(e.status=='Nouveau'||isFirstYr(e.status))nw++});
+  rows.push({lv:l,c,n:enr.length,girls:enr.filter(s=>s.sex=='F').length,red,nw,old,out:out.length,exp:fee?exp:null})})});
+ return rows}
+function statGlobalHtml(year){const rows=statRows(year),cur=SC().currency||'',z=n=>n==null?'-':fmtN(n);
+ let no=0,body='';D.levels.forEach(l=>{const g=rows.filter(r=>r.lv.id==l.id);g.forEach((r,i)=>{no++;body+=`<tr><td class="n">${no}</td>${i==0?`<td class="nm lv" rowspan="${g.length}">${esc(l.name)}</td>`:''}<td class="nm">${esc(r.c.name)}</td><td>${r.n}</td><td>${r.girls}</td><td>${r.red}</td><td>${r.nw}</td><td>${r.old}</td><td>${r.out}</td><td>${z(r.exp)}</td></tr>`})});
+ const T=k=>rows.reduce((a,r)=>a+(r[k]||0),0);
+ const th=[Z('N°','No','رقم'),Z('Niveau','Level','المرحلة'),Z('Classe','Class','القسم'),Z('Élèves','Students','التلاميذ'),Z('Filles','Girls','الإناث'),Z('Réduction %','Reduction %','التخفيض %'),Z('Nouveau','New','جدد'),Z('Ancien','Returning','قدامى'),Z('Abandonné','Left','منقطع'),Z('Scolarité','Tuition','الرسوم')+(cur?' ('+cur+')':'')];
+ return `<style>@page{size:A4 landscape;margin:0}</style>${schoolHead()}<h3 style="text-align:center;margin:10px 0 2px">${Z('STATISTIQUES GLOBALES','GLOBAL STATISTICS','إحصائيات شاملة')}</h3><p class="nin">${Z('Année scolaire','School year','السنة الدراسية')} : <b>${esc(year)}</b></p>
+<div style="overflow-x:auto"><table class="ntab stab"><thead><tr>${th.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="10" class="nm">${Z('Aucune classe pour cette année.','No class for this year.','لا أقسام لهذه السنة.')}</td></tr>`}</tbody>${rows.length?`<tfoot><tr><th colspan="2">${Z('TOTAL','TOTAL','المجموع')}</th><th>${rows.length} ${Z('Classes','Classes','أقسام')}</th><th>${T('n')}</th><th>${T('girls')}</th><th>${T('red')}</th><th>${T('nw')}</th><th>${T('old')}</th><th>${T('out')}</th><th>${fmtN(T('exp'))}</th></tr></tfoot>`:''}</table></div>
+<p class="nin" style="font-size:.78rem;color:var(--mu)">${Z('Réduction % : somme des pourcentages de réduction des élèves de la classe · Nouveau : nouveaux élèves et 1re année à l’école · Scolarité : frais attendus après réductions (élèves sortis non comptés).','Reduction %: sum of the reduction percentages of the class’s students · New: new students and first year in school · Tuition: expected fees after reductions (students who left are not counted).','التخفيض %: مجموع نسب التخفيض لتلاميذ القسم · جدد: التلاميذ الجدد والسنة الأولى · الرسوم: الرسوم المتوقعة بعد التخفيضات (دون المنقطعين).')}</p>
+<div class="noprint"><button class="btn" type="button" onclick="window.print()">${t('print')}</button></div><div class="pfoot">${footText()}</div>`}
+function statView(){const years=[...new Set([...D.years.map(y=>y.name),...allYears()])].sort().reverse();
+ return `<div class="card"><h2 class="noprint">${t('stat')}</h2>`+acc(0,Z('Par classe','By class','حسب القسم'),`<p class="hint" style="margin:10px 0 4px">${t('soon')}</p>`)+acc(1,Z('Global','Global','إجمالي'),`<div class="noprint"><label for="st-year">${Z('Année scolaire','School year','السنة الدراسية')}</label><select id="st-year" onchange="drawStatG()"><option value="">${Z('— Choisir l’année —','— Choose the year —','— اختر السنة —')}</option>${years.map(y=>`<option ${y==WY?'selected':''}>${esc(y)}</option>`).join('')}</select></div><div id="st-g"></div>`)+`</div>`}
+function drawStatG(){const y=$('st-year').value;$('st-g').innerHTML=y?statGlobalHtml(y):'';setLand()}
+function bindStat(){accBtns=[...document.querySelectorAll('.acc-btn')];accPans=[...document.querySelectorAll('.acc-panel')];accBtns.forEach(b=>b.onclick=()=>openAcc(b.getAttribute('aria-expanded')=='true'?-1:+b.dataset.i));openAcc(-1);drawStatG()}
+const setLand=()=>{const a=document.getElementById('app');document.body.classList.toggle('land',!!a&&/@page\{size:A4 landscape/.test(a.innerHTML))};
 /* ---- automatic "new version available" notice ---- */
 function reloadApp(){location.href=location.href.split('#')[0].split('?')[0]+'?v='+Date.now()}
 async function checkUpdate(){try{const b=document.querySelector('.brand'),m=b&&/(v\d[^\s]*)/.exec(b.textContent);if(!m)return false;
@@ -1030,7 +1050,7 @@ function render(){const pg=$('pfg');if(pg)pg.textContent=footText();
  const m=user.role=='school_admin'?['home','add','notes','fin','gen','tab']:user.role=='it'?['add']:user.role=='accountant'?['fin']:[];
  nav.innerHTML=m.map(k=>`<button class="${(k=='home'?tab=='home':MENUS[k].includes(tab))?'active':''}" onclick="${k=='home'?"go('home')":`openSheet('${k}')`}"><span class="ic">${k=='home'?'🏠':MIC[k]}</span>${k=='home'?Z('Accueil','Home','الرئيسية'):mname(k)}</button>`).join('');
  nav.style.display=m.length?'flex':'none';document.body.style.paddingBottom=m.length?'66px':'0';
- $('app').innerHTML=view();
+ $('app').innerHTML=view();setLand();
  if(tab=='students')bindStudents();else if(tab=='settings')bindGrading();else if(tab=='fset')bindFees();else if(tab=='payf')bindPay();else if(tab=='pays')bindPayS();else if(tab=='rem')bindRem();else if(tab=='dep')bindDep();else if(tab=='stat')bindStat()}
 render();boot();
 setTimeout(checkUpdate,4000);setInterval(checkUpdate,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
