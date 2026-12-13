@@ -82,6 +82,8 @@ nav button.active{color:var(--ink2);font-weight:700;border-top-color:var(--ac);b
 .dtab{font-size:.78rem}@media print{.dtab{font-size:7.5pt}.dtab th,.dtab td{padding:2px 3px}}
 #upd{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:90;background:#b5452f;color:#fff;padding:10px 12px;border-radius:8px;display:flex;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 #upd.hidden{display:none}#upd .btn{background:#fff;color:#b5452f;border-color:#fff;margin:0;min-height:36px}
+label.req::after{content:' *';color:var(--rd)}
+.cfr{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--bd)}.cfl{flex:1;overflow-wrap:anywhere}.cfk input{width:24px;height:24px;min-height:0}.cfx{width:38px;text-align:center}
 input.locked{background:#e6f1ec;color:#1e7a46;font-weight:700}
 #rc{position:fixed;inset:0;background:#dfe7ea;z-index:70;overflow:auto;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 24px}
 .rc-bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;position:sticky;top:0;z-index:2}.rc-bar .btn{margin-top:0}
@@ -116,7 +118,7 @@ input.locked{background:#e6f1ec;color:#1e7a46;font-weight:700}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
 <body>
-<header><div><div class="brand">Gandal Solutions · v2026.12.08-stats-global</div><h1 id="hn">Gandal Écoles</h1></div><span><span id="who"></span> <select id="lg" onchange="setLang(this.value)"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></span></header>
+<header><div><div class="brand">Gandal Solutions · v2026.12.11-formulaire</div><h1 id="hn">Gandal Écoles</h1></div><span><span id="who"></span> <select id="lg" onchange="setLang(this.value)"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></span></header>
 <main id="app"></main>
 <nav id="nav"></nav><div id="sheet-bg" onclick="closeSheet()"></div><div id="sheet"></div><div id="dlg"></div>
 <div id="pfg"></div>
@@ -156,7 +158,7 @@ function dlg(text,o={}){return new Promise(res=>{const d=$('dlg');d.innerHTML=`<
  $('dy').onclick=()=>{d.style.display='none';res(o.input?$('dli').value:true)};const n=$('dn');if(n)n.onclick=()=>{d.style.display='none';res(o.input?null:false)}})}
 const note=x=>dlg(x,{info:1}),ask=x=>dlg(x);
 async function load(){
- const SCOLS='id,school_id,class_id,name,nom,prenom,matricule,year,birth_date,birth_place,mother_tongue,sex,enroll_date,status,origin_school,repeater,reduction,reduction_reason,dropped,exit_date,exit_reason,exit_class_id,exit_destination,father,mother,guardian,emergency,docs,history';
+ const SCOLS='extra,id,school_id,class_id,name,nom,prenom,matricule,year,birth_date,birth_place,mother_tongue,sex,enroll_date,status,origin_school,repeater,reduction,reduction_reason,dropped,exit_date,exit_reason,exit_class_id,exit_destination,father,mother,guardian,emergency,docs,history';
  const q=async(k,o,c)=>{let all=[],from=0;for(;;){let r=sb.from(k).select(c||'*');if(o)r=r.order(o,{ascending:true});r=r.order(pgKey(k),{ascending:true});if(k=='teacher_subjects')r=r.order('subject_id',{ascending:true});const x=await r.range(from,from+999);if(x.error)return x;all=all.concat(x.data||[]);if(!x.data||x.data.length<1000)break;from+=1000}return {data:all}};
  const r=await Promise.all([q('schools','created_at'),q('levels','name'),q('classes','name'),q('subjects','name'),q('students','name',SCOLS),q('grades'),q('profiles'),q('school_years','name'),q('grading'),q('personnel','last_name'),q('teacher_subjects'),q('fees'),q('payment_lines'),q('receipts','seq'),q('salary_payments'),q('salary_receipts','seq'),q('expenses','seq')]);
  const e=r.find(z=>z.error);if(e)note(e.error.message);
@@ -335,7 +337,7 @@ const telOk=s=>/^\+?\d{8,15}$/.test(s);
 const yn=v=>`<option value="">—</option><option value="1" ${v===true?'selected':''}>${t('yes')}</option><option value="0" ${v===false?'selected':''}>${t('no')}</option>`;
 const ck=(id,label,on)=>`<label class="chk"><input type="checkbox" id="${id}" ${on?'checked':''}>${label}</label>`;
 const acc=(i,title,body)=>`<div><button class="acc-btn" type="button" data-i="${i}" aria-expanded="false"><span>${title}</span><span>›</span></button><div class="acc-panel hidden">${body}</div></div>`;
-function studentsView(){
+function studentsView0(){
  const ed=sel.ed?D.students.find(s=>s.id==sel.ed):null,S=ed||{},P=S.father||{},M=S.mother||{},U=S.guardian||{},E=S.emergency||{},Dc=S.docs||{},pre=sel.pre||{};
  const years=D.years.map(y=>y.name).sort().reverse();if(ed&&S.year&&!years.includes(S.year))years.unshift(S.year);
  const yr=S.year||pre.year||years[0]||'';
@@ -378,6 +380,7 @@ function bindStudents(){
  const fillX=()=>{const l=$('x-lv').value,ls=l?D.classes.filter(c=>c.level_id==l):[];$('x-cls').innerHTML=`<option value="">${l?Z('— Choisir la classe —','— Choose class —','— اختر القسم —'):Z('Choisissez d’abord le niveau','Choose the level first','اختر المرحلة أولاً')}</option>`+ls.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');$('x-cls').disabled=!ls.length};
  $('x-lv').onchange=fillX;fillX();const xc0=ed&&(ed.exit_class_id||ed.class_id);if(xc0&&$('x-lv').value)$('x-cls').value=xc0;
  const tg=()=>$('e-ow').classList.toggle('hidden',$('e-stat').value!='Nouveau');$('e-stat').onchange=tg;tg();
+ applyFormCfg();
  $('e-rb').oninput=function(){let d=this.value.replace(/\D/g,'').slice(0,3);if(d!==''&&+d>100)d='100';this.value=d};
  const paint=()=>{$('e-img').src=curPhoto||'';$('e-img').classList.toggle('hidden',!curPhoto);$('e-pd').classList.toggle('hidden',!curPhoto);$('e-pb').textContent=curPhoto?Z('Changer la photo','Change photo','تغيير الصورة'):Z('Ajouter une photo','Add photo','إضافة صورة')};
  curPhoto='';photoDirty=false;paint();
@@ -397,23 +400,22 @@ async function saveStudent(){
  if(!year)return bad(0,Z('L’année scolaire est obligatoire (ajoutez-en une dans Accueil).','School year is required (add one in Home).','السنة الدراسية مطلوبة (أضفها في الرئيسية).'),'e-year');
  if(!nom)return bad(0,Z('Le nom est obligatoire.','Last name is required.','اللقب مطلوب.'),'e-nom');
  if(!pre)return bad(0,Z('Le prénom est obligatoire.','First name is required.','الاسم مطلوب.'),'e-pre');
- if(!/^\d{4}-\d{2}-\d{2}$/.test(dn)||dn>today())return bad(0,Z('Date de naissance invalide.','Invalid date of birth.','تاريخ ميلاد غير صالح.'),'e-dn');
+ if(dn&&(!/^\d{4}-\d{2}-\d{2}$/.test(dn)||dn>today()))return bad(0,Z('Date de naissance invalide.','Invalid date of birth.','تاريخ ميلاد غير صالح.'),'e-dn');
  if(!sex)return bad(0,Z('Le sexe est obligatoire.','Sex is required.','الجنس مطلوب.'),'e-sex');
  if(!lv)return bad(0,Z('Choisissez d’abord le niveau.','Choose the level first.','اختر المرحلة أولاً.'),'e-lv');
  if(!cid)return bad(0,Z('La classe est obligatoire.','Class is required.','القسم مطلوب.'),'e-cls');
- if(!/^\d{4}-\d{2}-\d{2}$/.test(di))return bad(0,Z('Date d’inscription obligatoire.','Enrollment date is required.','تاريخ التسجيل مطلوب.'),'e-di');
- if(!stat)return bad(0,Z('Le statut est obligatoire.','Status is required.','الحالة مطلوبة.'),'e-stat');
+ if(di&&!/^\d{4}-\d{2}-\d{2}$/.test(di))return bad(0,Z('Date d’inscription invalide.','Invalid enrollment date.','تاريخ تسجيل غير صالح.'),'e-di');
  const pPre=sp('p-pre'),pTel=cleanTel($('p-tel').value);
- if(!pPre)return bad(1,Z('Père : le prénom est obligatoire.','Father: first name is required.','الأب: الاسم مطلوب.'),'p-pre');
- if(!pTel)return bad(1,Z('Père : le contact est obligatoire.','Father: contact is required.','الأب: رقم الاتصال مطلوب.'),'p-tel');
  for(const [id,who] of [['p-tel',Z('Père','Father','الأب')],['m-tel',Z('Mère','Mother','الأم')],['t-tel',Z('Tuteur','Guardian','الوصي')],['u-tel',Z('Urgence','Emergency','الطوارئ')]]){const v=cleanTel($(id).value);if(v&&!telOk(v))return bad(1,who+' : '+Z('contact invalide (8 à 15 chiffres).','invalid contact (8 to 15 digits).','رقم غير صالح (8 إلى 15 رقمًا).'),id)}
- if(D.students.some(s=>s.id!=(ed&&ed.id)&&s.birth_date==dn&&(s.nom||'').toLowerCase()==nom.toLowerCase()&&(s.prenom||'').toLowerCase()==pre.toLowerCase()))return bad(0,Z('Cet élève existe déjà (même nom, prénom et date de naissance). Utilisez Modifier pour le réinscrire.','This student already exists (same name and date of birth). Use Edit to re-enroll.','هذا التلميذ موجود. استخدم تعديل لإعادة تسجيله.'),'e-nom');
+ if(D.students.some(s=>s.id!=(ed&&ed.id)&&(s.birth_date||'')==(dn||'')&&(s.nom||'').toLowerCase()==nom.toLowerCase()&&(s.prenom||'').toLowerCase()==pre.toLowerCase()))return bad(0,Z('Cet élève existe déjà (même nom, prénom et date de naissance). Utilisez Modifier pour le réinscrire.','This student already exists (same name and date of birth). Use Edit to re-enroll.','هذا التلميذ موجود. استخدم تعديل لإعادة تسجيله.'),'e-nom');
+ for(const sec of ['info','par','docs']){const r=reqFail(sec);if(r)return bad(r.i,Z(`${r.lab} : champ obligatoire.`,`${r.lab}: required field.`,`${r.lab}: حقل مطلوب.`),r.id)}
  const xd=$('x-date').value,xw=sp('x-why'),xcl=$('x-cls').value,xds=sp('x-dest');
- if(xd){if(!/^\d{4}-\d{2}-\d{2}$/.test(xd)||xd>today())return bad(3,Z('Date de départ invalide.','Invalid exit date.','تاريخ مغادرة غير صالح.'),'x-date');if(!xw)return bad(3,Z('Le motif de départ est obligatoire.','The exit reason is required.','سبب المغادرة مطلوب.'),'x-why');if(!xcl)return bad(3,Z('Choisissez le niveau et la classe au départ.','Choose the level and class at exit.','اختر المرحلة والقسم عند المغادرة.'),'x-cls')}
+ if(xd){if(!/^\d{4}-\d{2}-\d{2}$/.test(xd)||xd>today())return bad(3,Z('Date de départ invalide.','Invalid exit date.','تاريخ مغادرة غير صالح.'),'x-date');const rx=reqFail('exit');if(rx)return bad(3,Z(`${rx.lab} : champ obligatoire.`,`${rx.lab}: required field.`,`${rx.lab}: حقل مطلوب.`),rx.id)}
  else if(xw||xds)return bad(3,Z('Indiquez la date de départ.','Enter the exit date.','أدخل تاريخ المغادرة.'),'x-date');
- const rec={nom,prenom:pre,name:nom+' '+pre,year,birth_date:dn,birth_place:sp('e-ln'),mother_tongue:sp('e-lang'),sex,class_id:cid,enroll_date:di,status:stat,origin_school:stat=='Nouveau'?sp('e-orig'):'',repeater:$('e-red').value=='1',reduction:parseInt($('e-rb').value||'0',10)||0,reduction_reason:$('e-mot').value,exit_date:xd||null,exit_reason:xd?xw:null,exit_class_id:xd?xcl:null,exit_destination:xd?xds:null,
+ const rec={nom,prenom:pre,name:nom+' '+pre,year,birth_date:dn||null,birth_place:sp('e-ln'),mother_tongue:sp('e-lang'),sex,class_id:cid,enroll_date:di||null,status:stat||(sfHid('info','stat')?'Nouveau':''),origin_school:stat=='Nouveau'?sp('e-orig'):'',repeater:$('e-red').value=='1',reduction:parseInt($('e-rb').value||'0',10)||0,reduction_reason:$('e-mot').value,exit_date:xd||null,exit_reason:xd?xw:null,exit_class_id:xd?xcl:null,exit_destination:xd?xds:null,
   father:{prenom:pPre,adresse:sp('p-adr'),contact:pTel,profession:sp('p-prof')},mother:{nom:sp('m-nom'),contact:cleanTel($('m-tel').value),profession:sp('m-prof')},guardian:{nom:sp('t-nom'),lien:sp('t-lien'),contact:cleanTel($('t-tel').value),profession:sp('t-prof'),adresse:sp('t-adr')},emergency:{nom:sp('u-nom'),contact:cleanTel($('u-tel').value),lien:sp('u-lien')},
   docs:{extrait:$('d-ext').checked,photos:$('d-pho').checked,bulletin:$('d-bul').checked,livret:$('d-liv').checked}};
+ {const extra={...((ed&&ed.extra)||{})};['info','par','docs','exit'].forEach(sec=>fcSec(sec).cus.forEach(x=>{const e=$('cx-'+x.id);if(e)extra[x.id]=e.type=='checkbox'?e.checked:e.value.trim()}));rec.extra=extra}
  if(photoDirty||!ed)rec.photo=curPhoto||null;
  if(ed){
   if(ed.year&&year!=ed.year){
@@ -1037,6 +1039,52 @@ async function checkUpdate(){try{const b=document.querySelector('.brand'),m=b&&/
  const r=await fetch(location.href.split('#')[0].split('?')[0]+'?x='+Date.now(),{cache:'no-store'});if(!r.ok)return false;
  const tx=await r.text(),n=/Gandal Solutions\s*·\s*(v\d[^\s<"]*)/.exec(tx);
  if(n&&n[1]!==m[1]){const u=$('upd');u.innerHTML=`<span>${Z('Une nouvelle version est disponible.','A new version is available.','يتوفر إصدار جديد.')}</span><button class="btn small" type="button" onclick="reloadApp()">${Z('Actualiser','Refresh','تحديث')}</button>`;u.classList.remove('hidden');return true}}catch(e){}return false}
+/* ---- configurable student form (school admin: Configurer) ---- */
+/* [key, protected (always required, cannot be deleted), required by default, fr, en, ar] */
+const SFR={
+ info:[['year',1,1,'Année scolaire','School year','السنة الدراسية'],['nom',1,1,'Nom','Last name','اللقب'],['pre',1,1,'Prénom(s)','First name(s)','الاسم'],['dn',0,1,'Date de naissance','Date of birth','تاريخ الميلاد'],['ln',0,0,'Lieu de naissance','Place of birth','مكان الميلاد'],['lang',0,0,'Langue maternelle','Mother tongue','اللغة الأم'],['sex',1,1,'Sexe','Sex','الجنس'],['lv',1,1,'Niveau','Level','المرحلة'],['cls',1,1,'Classe','Class','القسم'],['di',0,1,'Date d’inscription','Enrollment date','تاريخ التسجيل'],['stat',0,1,'Statut','Status','الحالة'],['red',0,0,'Redoublant','Repeater','معيد'],['rb',0,0,'Réduction (%)','Reduction (%)','التخفيض (%)'],['mot',0,0,'Motif de réduction','Reduction reason','سبب التخفيض'],['photo',0,0,'Photo de l’élève','Student photo','صورة التلميذ']],
+ par:[['p_pre',0,1,'Père — Prénom(s)','Father — First name(s)','الأب — الاسم'],['p_adr',0,0,'Père — Adresse','Father — Address','الأب — العنوان'],['p_tel',0,1,'Père — Contact','Father — Contact','الأب — الاتصال'],['p_prof',0,0,'Père — Profession','Father — Profession','الأب — المهنة'],['m_nom',0,0,'Mère — Nom et prénom(s)','Mother — Full name','الأم — الاسم الكامل'],['m_tel',0,0,'Mère — Contact','Mother — Contact','الأم — الاتصال'],['m_prof',0,0,'Mère — Profession','Mother — Profession','الأم — المهنة'],['t_nom',0,0,'Tuteur — Nom et prénom(s)','Guardian — Full name','الوصي — الاسم الكامل'],['t_lien',0,0,'Tuteur — Lien avec l’élève','Guardian — Relationship','الوصي — الصلة'],['t_tel',0,0,'Tuteur — Contact','Guardian — Contact','الوصي — الاتصال'],['t_prof',0,0,'Tuteur — Profession','Guardian — Profession','الوصي — المهنة'],['t_adr',0,0,'Tuteur — Adresse','Guardian — Address','الوصي — العنوان'],['u_nom',0,0,'Urgence — Personne à contacter','Emergency — Contact person','الطوارئ — الشخص'],['u_tel',0,0,'Urgence — Contact','Emergency — Contact','الطوارئ — الاتصال'],['u_lien',0,0,'Urgence — Lien avec l’élève','Emergency — Relationship','الطوارئ — الصلة']],
+ docs:[['d_ext',0,0,'Extrait de naissance','Birth certificate','شهادة الميلاد'],['d_pho',0,0,'Photos','Photos','صور'],['d_bul',0,0,'Bulletin précédent','Previous report card','الكشف السابق'],['d_liv',0,0,'Livret scolaire','School booklet','الدفتر المدرسي']],
+ exit:[['x_date',1,1,'Date de départ','Exit date','تاريخ المغادرة'],['x_why',0,1,'Motif du départ','Exit reason','سبب المغادرة'],['x_lv',0,1,'Niveau au départ','Level at exit','المرحلة عند المغادرة'],['x_cls',0,1,'Classe au départ','Class at exit','القسم عند المغادرة'],['x_dest',0,0,'École de destination','Destination school','المدرسة الوجهة']]};
+const SFID={info:{year:'e-year',nom:'e-nom',pre:'e-pre',dn:'e-dn',ln:'e-ln',lang:'e-lang',sex:'e-sex',lv:'e-lv',cls:'e-cls',di:'e-di',stat:'e-stat',red:'e-red',rb:'e-rb',mot:'e-mot',photo:'e-img'},par:{p_pre:'p-pre',p_adr:'p-adr',p_tel:'p-tel',p_prof:'p-prof',m_nom:'m-nom',m_tel:'m-tel',m_prof:'m-prof',t_nom:'t-nom',t_lien:'t-lien',t_tel:'t-tel',t_prof:'t-prof',t_adr:'t-adr',u_nom:'u-nom',u_tel:'u-tel',u_lien:'u-lien'},docs:{d_ext:'d-ext',d_pho:'d-pho',d_bul:'d-bul',d_liv:'d-liv'},exit:{x_date:'x-date',x_why:'x-why',x_lv:'x-lv',x_cls:'x-cls',x_dest:'x-dest'}};
+const SFIDX={info:0,par:1,docs:2,exit:3},sfLab=f=>Z(f[3],f[4],f[5]);
+const fcSec=sec=>{const c=((SC().form_config||{})[sec])||{};return {hid:c.hid||[],req:c.req||{},cus:c.cus||[]}};
+const sfHid=(sec,k)=>{const f=SFR[sec].find(x=>x[0]==k);return !!f&&!f[1]&&fcSec(sec).hid.includes(k)};
+const sfReq=(sec,k)=>{const f=SFR[sec].find(x=>x[0]==k);if(!f)return false;if(f[1])return true;const r=fcSec(sec).req;return k in r?!!r[k]:!!f[2]};
+function fieldEls(id){const e=$(id);if(!e)return [];if(e.type=='checkbox')return [e.closest('label')];if(id=='e-img'){const ph=e.closest('.photo');return [ph,ph&&ph.previousElementSibling]}const out=[e,document.querySelector('label[for="'+id+'"]')];if(id=='e-stat')out.push($('e-ow'));return out.filter(Boolean)}
+function applyFormCfg(){const ed=sel.ed?D.students.find(s=>s.id==sel.ed):null,ex=(ed&&ed.extra)||{};
+ ['info','par','docs','exit'].forEach(sec=>{const pan=accPans[SFIDX[sec]];if(!pan)return;const c=fcSec(sec);
+  SFR[sec].forEach(f=>{const els=fieldEls(SFID[sec][f[0]]).filter(Boolean);if(!f[1]&&c.hid.includes(f[0]))els.forEach(e=>e.classList.add('hidden'));else if(sfReq(sec,f[0])){const lb=els.find(e=>e.tagName=='LABEL');if(lb)lb.classList.add('req')}});
+  if(sec=='exit')pan.insertAdjacentHTML('afterbegin',`<p class="hint" style="margin:8px 0 0">* ${Z('Obligatoire seulement si l’élève quitte l’école.','Required only if the student leaves the school.','إلزامي فقط إذا غادر التلميذ المدرسة.')}</p>`);
+  c.cus.forEach(x=>{const v=ex[x.id];pan.insertAdjacentHTML('beforeend',sec=='docs'?`<label class="chk ${x.r?'req':''}"><input type="checkbox" id="cx-${x.id}" ${v?'checked':''}>${esc(x.l)}</label>`:`<label for="cx-${x.id}" class="${x.r?'req':''}">${esc(x.l)}</label><input id="cx-${x.id}" autocomplete="off" value="${esc(v||'')}">`)});
+  pan.querySelectorAll('.sub').forEach(h=>{let n=h.nextElementSibling,all=true,any=false;while(n&&!n.classList.contains('sub')){any=true;if(!n.classList.contains('hidden'))all=false;n=n.nextElementSibling}if(any&&all)h.classList.add('hidden')})})}
+function reqFail(sec){const c=fcSec(sec);
+ for(const f of SFR[sec]){if(f[1]||c.hid.includes(f[0])||!sfReq(sec,f[0]))continue;const id=SFID[sec][f[0]],e=$(id);if(!e)continue;const empty=e.type=='checkbox'?!e.checked:(id=='e-img'?!curPhoto:String(e.value||'').trim()==='');if(empty)return {i:SFIDX[sec],id,lab:sfLab(f)}}
+ for(const x of c.cus){if(!x.r)continue;const e=$('cx-'+x.id);if(!e)continue;if(e.type=='checkbox'?!e.checked:e.value.trim()==='')return {i:SFIDX[sec],id:'cx-'+x.id,lab:x.l}}return null}
+/* configuration screen */
+const cfgBtn=()=>user.role=='school_admin'?`<button class="btn alt" type="button" style="margin:0 0 12px" onclick="sel.cfg=true;sel.co=null;render();window.scrollTo(0,0)">⚙ ${Z('Configurer','Configure','إعداد')}</button>`:'';
+function cfgList(sec){const c=fcSec(sec),ix=SFIDX[sec];
+ const rows=SFR[sec].filter(f=>f[1]||!c.hid.includes(f[0])).map(f=>`<div class="cfr"><span class="cfl">${f[1]?'🔒 ':''}${esc(sfLab(f))}</span><span class="cfk"><input type="checkbox" ${sfReq(sec,f[0])?'checked':''} ${f[1]?'disabled':''} onchange="cfgReq('${sec}','${f[0]}',this.checked,0)"></span>${f[1]?'<span class="cfx"></span>':`<button class="x cfx" type="button" onclick="cfgDel('${sec}','${f[0]}',0)">✕</button>`}</div>`).join('');
+ const cus=c.cus.map(x=>`<div class="cfr"><span class="cfl">${esc(x.l)}</span><span class="cfk"><input type="checkbox" ${x.r?'checked':''} onchange="cfgReq('${sec}','${x.id}',this.checked,1)"></span><button class="x cfx" type="button" onclick="cfgDel('${sec}','${x.id}',1)">✕</button></div>`).join('');
+ const add=sel.cadd==sec?`<div class="row" style="margin-top:10px"><input id="cf-new" placeholder="${Z('Nom du nouveau champ','New field name','اسم الحقل الجديد')}" autocomplete="off" maxlength="60"><button class="btn small" type="button" onclick="cfgAddOk('${sec}')">OK</button><button class="btn alt small" type="button" onclick="sel.cadd=null;render()">${Z('Annuler','Cancel','إلغاء')}</button></div>`:`<button class="btn alt" type="button" style="margin-top:10px" onclick="sel.cadd='${sec}';sel.co=${ix};render()">+ ${Z('Ajouter','Add','إضافة')}</button>`;
+ return `<div style="margin-top:6px">${rows}${cus}</div>${add}`}
+function cfgView(){const T4=[['info',Z('1. Information sur l’élève','1. Student information','1. معلومات التلميذ')],['par',Z('2. Parents','2. Parents','2. الوالدان')],['docs',Z('3. Documents fournis','3. Documents provided','3. الوثائق المقدمة')],['exit',Z('4. Sortie / Abandon','4. Exit / Dropout','4. المغادرة / الانقطاع')]];
+ return `<p class="crumb">${Z('Configuration du formulaire élève','Student form setup','إعداد نموذج التلميذ')}</p><div class="card"><p style="margin:0">${Z('Cochez la case d’un champ pour le rendre <b>obligatoire</b> lors de l’inscription d’un élève. Les champs avec un cadenas 🔒 sont toujours obligatoires. Utilisez ✕ pour supprimer un champ et « Ajouter » pour en créer un nouveau.','Check the box of a field to make it <b>required</b> when registering a student. Fields with a padlock 🔒 are always required. Use ✕ to delete a field and “Add” to create a new one.','ضع علامة على الحقل لجعله <b>إلزاميًا</b> عند تسجيل التلميذ. الحقول ذات القفل 🔒 إلزامية دائمًا. استخدم ✕ لحذف حقل و«إضافة» لإنشاء حقل جديد.')}</p></div>`+T4.map(s=>acc(SFIDX[s[0]],s[1],cfgList(s[0]))).join('')+`<div class="row2" style="margin-top:14px"><button class="btn alt" type="button" onclick="cfgReset()">${Z('Rétablir par défaut','Reset to default','استعادة الافتراضي')}</button><button class="btn" type="button" onclick="sel.cfg=false;sel.cadd=null;render();window.scrollTo(0,0)">${Z('Retour au formulaire','Back to the form','العودة إلى النموذج')}</button></div>`}
+function bindCfg(){accBtns=[...document.querySelectorAll('.acc-btn')];accPans=[...document.querySelectorAll('.acc-panel')];accBtns.forEach(b=>b.onclick=()=>{const o=b.getAttribute('aria-expanded')=='true'?-1:+b.dataset.i;sel.co=o;openAcc(o)});openAcc(sel.co==null?-1:sel.co);const n=$('cf-new');if(n)n.focus()}
+const cfgGet=()=>JSON.parse(JSON.stringify(SC().form_config||{}));
+const cfgSec=(c,sec)=>{c[sec]=c[sec]||{};c[sec].hid=c[sec].hid||[];c[sec].req=c[sec].req||{};c[sec].cus=c[sec].cus||[];return c[sec]};
+const cfgSave=c=>run(sb.from('schools').update({form_config:c}).eq('id',user.sid));
+async function cfgReq(sec,k,v,cus){const c=cfgGet(),o=cfgSec(c,sec);if(cus){const x=o.cus.find(z=>z.id==k);if(x)x.r=!!v}else o.req[k]=!!v;sel.co=SFIDX[sec];await cfgSave(c)}
+async function cfgDel(sec,k,cus){const lab=cus?(fcSec(sec).cus.find(z=>z.id==k)||{}).l:sfLab(SFR[sec].find(f=>f[0]==k));
+ if(!await ask(Z(`Supprimer le champ « ${lab} » ?\nIl n’apparaîtra plus dans le formulaire d’inscription. Les données déjà saisies sont conservées.`,`Delete the field "${lab}"?\nIt will no longer appear in the registration form. Data already entered is kept.`,`حذف الحقل «${lab}»؟\nلن يظهر في نموذج التسجيل. البيانات المدخلة سابقًا محفوظة.`)))return;
+ const c=cfgGet(),o=cfgSec(c,sec);if(cus)o.cus=o.cus.filter(z=>z.id!=k);else{if(!o.hid.includes(k))o.hid.push(k);delete o.req[k]}sel.co=SFIDX[sec];await cfgSave(c)}
+async function cfgAddOk(sec){const v=($('cf-new').value||'').trim().replace(/\s+/g,' ');if(!v)return note(Z('Saisissez le nom du champ.','Enter the field name.','أدخل اسم الحقل.'));
+ const nm_=plain(v),c=cfgGet(),o=cfgSec(c,sec),back=SFR[sec].find(f=>!f[1]&&o.hid.includes(f[0])&&(plain(sfLab(f))==nm_||plain(f[3])==nm_||plain(f[4])==nm_));
+ if(back)o.hid=o.hid.filter(h=>h!=back[0]);
+ else{if(SFR[sec].some(f=>!o.hid.includes(f[0])&&(plain(sfLab(f))==nm_))||o.cus.some(z=>plain(z.l)==nm_))return note(Z('Ce champ existe déjà.','This field already exists.','هذا الحقل موجود.'));o.cus.push({id:'x'+Date.now().toString(36),l:v,r:false})}
+ sel.cadd=null;sel.co=SFIDX[sec];await cfgSave(c)}
+async function cfgReset(){if(!await ask(Z('Rétablir les champs par défaut ?\nLes champs ajoutés disparaissent du formulaire (les données déjà saisies sont conservées).','Reset to the default fields?\nAdded fields disappear from the form (data already entered is kept).','استعادة الحقول الافتراضية؟\nستختفي الحقول المضافة من النموذج (البيانات المدخلة محفوظة).')))return;sel.co=null;sel.cadd=null;await cfgSave({})}
+function studentsView(){return sel.cfg?cfgView():cfgBtn()+studentsView0()}
 /* ---- render ---- */
 function view(){
  if(user.admin)return schoolsView();
@@ -1051,7 +1099,7 @@ function render(){const pg=$('pfg');if(pg)pg.textContent=footText();
  nav.innerHTML=m.map(k=>`<button class="${(k=='home'?tab=='home':MENUS[k].includes(tab))?'active':''}" onclick="${k=='home'?"go('home')":`openSheet('${k}')`}"><span class="ic">${k=='home'?'🏠':MIC[k]}</span>${k=='home'?Z('Accueil','Home','الرئيسية'):mname(k)}</button>`).join('');
  nav.style.display=m.length?'flex':'none';document.body.style.paddingBottom=m.length?'66px':'0';
  $('app').innerHTML=view();setLand();
- if(tab=='students')bindStudents();else if(tab=='settings')bindGrading();else if(tab=='fset')bindFees();else if(tab=='payf')bindPay();else if(tab=='pays')bindPayS();else if(tab=='rem')bindRem();else if(tab=='dep')bindDep();else if(tab=='stat')bindStat()}
+ if(tab=='students'){if(sel.cfg)bindCfg();else bindStudents()}else if(tab=='settings')bindGrading();else if(tab=='fset')bindFees();else if(tab=='payf')bindPay();else if(tab=='pays')bindPayS();else if(tab=='rem')bindRem();else if(tab=='dep')bindDep();else if(tab=='stat')bindStat()}
 render();boot();
 setTimeout(checkUpdate,4000);setInterval(checkUpdate,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 </script>
